@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+*.tsbuildinfo
+.env
+.env.*
+.gitnexus/
+.pnpm-store/
+/servicios/cloudstream/.gradle/
+/servicios/cloudstream/.kotlin/
+/servicios/cloudstream/build/

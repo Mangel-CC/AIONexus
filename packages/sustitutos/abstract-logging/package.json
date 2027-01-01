@@ -1,0 +1,8 @@
+{
+  "name": "abstract-logging",
+  "version": "2.0.1-aionexus",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "AIONexus",
+  "main": "index.js"
+}

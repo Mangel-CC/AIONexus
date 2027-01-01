@@ -1,0 +1,11 @@
+# Nunca a la imagen: datos (llaves cifradas, sesiones), secretos, dependencias locales, índices de trabajo.
+data
+**/node_modules
+.git
+.gitnexus
+.pnpm-store
+**/*.tsbuildinfo
+.env
+.env.*
+**/_*.ts
+addon

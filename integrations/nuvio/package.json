@@ -1,0 +1,11 @@
+{
+  "name": "@aionexus/int-nuvio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "tsx --test src/*.test.ts" },
+  "dependencies": { "@aionexus/sqlite": "workspace:*", "better-sqlite3": "^13.2.0" },
+  "devDependencies": { "@types/better-sqlite3": "^7.6.13" }
+}

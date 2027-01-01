@@ -1,0 +1,143 @@
+AIONexus
+========
+
+El código propio de AIONexus se distribuye bajo GNU Affero General Public
+License, versión 3 (AGPL-3.0-only). El texto completo se encuentra en LICENSE.
+Los componentes de terceros conservan sus licencias, autores y avisos.
+
+Motor de fuentes
+----------------
+AIOStreams, Viren070 y colaboradores, AGPL-3.0-only.
+https://github.com/Viren070/AIOStreams/tree/v2.39.3/packages/core
+El motor parte de la revisión 8b3ca2af. Los cambios locales se documentan en
+vendor/aiostreams-core/PROVENANCE.md.
+
+Metadatos
+---------
+AIOMetadata, cedya77 y colaboradores.
+https://github.com/cedya77/aiometadata/tree/v4.3.2
+La extracción del servidor parte de f321aa76 y del fork Mangel-CC. El núcleo
+se publicó bajo AGPL-3.0-or-later WITH AdditionRef-AIOMetadata-FSL-linking.
+AIONexus utiliza la versión 3. Se excluyeron los módulos FSL. Hay cuatro
+archivos con código GPL-3.0-only de v3.9.0. La tabla de procedencia está en
+vendor/aiometadata/PROVENANCE.md. En ese mismo directorio se conservan LICENSE,
+LICENSES/, LICENSING.md, NOTICE y TRADEMARKS.md.
+
+Pósteres y distintivos
+----------------------
+El 26 de diciembre de 2026 AIONexus adaptó a TypeScript el motor de arte
+de PostersPlus (AGPL-3.0). Créditos a UmbraProjects y colaboradores, a
+ElfHosted y a Mangel-CC por sus respectivas contribuciones.
+
+  https://github.com/UmbraProjects/PostersPlus (referencia 244908dc)
+  https://github.com/elfhosted/PostersPlus (base del fork, 47defa82)
+  Mangel-CC/PostersPlus (afa17e7)
+
+En packages/arte se adaptaron los algoritmos de pill_layout, still_badge,
+latbadge, tmdb, ratings, discovery y outsize. Los datos de premios proceden
+de awards.py y las prioridades y traducciones de config.py y languages/es.json.
+La adaptación excluye la aplicación web de PostersPlus.
+
+Tipografías
+-----------
+Los avisos y textos SIL Open Font License 1.1 de Arimo e Inter se conservan
+en packages/arte/fonts/LICENSES/arimo.txt e inter.txt, respectivamente.
+
+Portadas de colecciones
+-----------------------
+Mosaiq, https://github.com/Mangel-CC/mosaiq, revisión 53668dc.
+Se reutilizan mosaic.ts, cover.ts y serverFonts.ts en packages/portadas/origen.
+Se ajustaron la resolución de módulos y la ubicación de las tipografías.
+Los avisos de las fuentes se incluyen en origen/fonts/OFL.txt y Roboto.txt.
+
+MIT License
+
+Copyright (c) 2025 mosaiq contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Tipografías del panel
+---------------------
+Geist, Geist Mono y Unbounded se incluyen con SIL Open Font License 1.1.
+Los créditos y las licencias están en packages/ui/fonts/OFL-*.txt.
+
+Integraciones y adaptaciones
+----------------------------
+AIOProxy (proyecto previo del mantenedor). Se adaptaron el orden y las reglas
+de idioma en packages/reproduccion, el formato y la importación en packages/streams,
+los capítulos, sondeo y subtítulos en packages/medios, equivalencias y especiales
+en packages/metadatos, y la caché en apps/core/src/listas-finales.ts.
+También procede de esa integración la adaptación de TorBox en integrations/torbox.
+El servicio de servicios/cloudstream es un programa independiente bajo GPL-3.0-or-later.
+Usa la biblioteca de CloudStream (recloudstream y colaboradores, GPL-3.0) y dex2jar
+(Apache-2.0). Su licencia está en servicios/cloudstream/LICENSE.
+El cliente Nuvio se basa en addon/lib/nuvio.ts del fork de AIOMetadata.
+
+TV-MX (iptv-mx). En packages/tv/src se adaptaron listas.py (listas y reglas/mx),
+epg.py (guia), server.py (fuentes y hls), make_logo y poster_file (logos).
+El modelo de datos toma como referencia iptv-org. Las listas y señales de los
+proveedores no forman parte de esta distribución.
+
+El parche patches/stremthru.patch heredado de AIOStreams v2.39.3 adapta el
+SDK stremthru 0.11.0 (https://github.com/MunifTanjim/stremthru, SDK JS)
+para identificar métodos en las solicitudes. La instalación aplica el parche
+según pnpm-lock.yaml. Se conserva el aviso MIT del SDK a continuación.
+
+MIT License
+
+Copyright (c) 2024 Munif Tanjim
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Recursos e identidad visual
+----------------------------
+resources/metadata.json contiene identificación local de desarrollo y
+resources/templates solo documentación propia. No se incluyen plantillas ajenas.
+Los cuatro archivos marca/AN-play-{cuadrado,transparente}.{svg,png} son la
+identidad visual de AIONexus. La licencia del código no otorga derechos de
+marca ni implica aval a terceros.
+
+Distribución de la imagen
+--------------------------
+La base es Debian Bookworm con el ejecutable de la imagen oficial de Node.js
+indicada en docker/Dockerfile. Receta en https://github.com/nodejs/docker-node
+y código de Node en https://github.com/nodejs/node. Node se distribuye bajo MIT con
+componentes de terceros. Debian conserva las condiciones de cada paquete.
+FFmpeg se ejecuta como programa separado. Su configuración y las versiones
+efectivas quedan en avisos/runtime.txt. Véanse /usr/share/doc/ffmpeg/copyright
+y https://ffmpeg.org/legal.html. Los textos Debian están en /usr/share/doc
+y /usr/share/common-licenses. Los paquetes de aplicación, Sharp, libvips y
+Canvas conservan sus licencias. Los avisos disponibles están en avisos/npm.txt.
+El detalle de cada archivo está en docker/AVISOS.md.

@@ -1,0 +1,10 @@
+*
+!build.gradle.kts
+!settings.gradle.kts
+!LICENSE
+!licencias/
+!licencias/*.txt
+!src/
+!src/main/
+!src/main/kotlin/
+!src/main/kotlin/*.kt

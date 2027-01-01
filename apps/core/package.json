@@ -1,0 +1,39 @@
+{
+  "name": "@aionexus/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "tsx src/servidor.ts",
+    "admin": "tsx src/admin.ts",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@aionexus/modelo": "workspace:*",
+    "@aionexus/perfiles": "workspace:*",
+    "@aionexus/streams": "workspace:*",
+    "@aionexus/metadatos": "workspace:*",
+    "@aionexus/portadas": "workspace:*",
+    "@aionexus/arte": "workspace:*",
+    "@aionexus/reproduccion": "workspace:*",
+    "@aionexus/int-torbox": "workspace:*",
+    "@aionexus/int-cloudstream": "workspace:*",
+    "@aionexus/ui": "workspace:*",
+    "@aionexus/salud": "workspace:*",
+    "@aionexus/cache": "workspace:*",
+    "@aionexus/sesiones": "workspace:*",
+    "@aionexus/cuentas": "workspace:*",
+    "@aionexus/registro": "workspace:*",
+    "@aionexus/medios": "workspace:*",
+    "@aionexus/cifrado": "workspace:*",
+    "fastify": "^5.6.0",
+    "@aionexus/sqlite": "workspace:*",
+    "@aionexus/int-nuvio": "workspace:*",
+    "@aionexus/tv": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "@types/node": "^24.0.0"
+  }
+}

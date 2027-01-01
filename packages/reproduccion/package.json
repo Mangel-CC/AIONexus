@@ -1,0 +1,4 @@
+{ "name": "@aionexus/reproduccion", "version": "0.0.0", "private": true, "type": "module", "license": "AGPL-3.0-only",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "tsx --test --import ./test/setup.ts src/*.test.ts" },
+  "dependencies": { "@aionexus/modelo": "workspace:*", "@aiostreams/core": "workspace:*" } }

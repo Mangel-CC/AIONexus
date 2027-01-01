@@ -1,0 +1,9 @@
+{
+  "name": "uint8-util",
+  "version": "2.3.3-aionexus",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "AIONexus",
+  "type": "module",
+  "exports": "./index.js"
+}

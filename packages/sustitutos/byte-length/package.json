@@ -1,0 +1,8 @@
+{
+  "name": "byte-length",
+  "version": "1.0.2-aionexus",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "AIONexus",
+  "main": "index.js"
+}

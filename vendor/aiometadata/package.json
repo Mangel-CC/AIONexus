@@ -1,0 +1,46 @@
+{
+  "name": "@vendor/aiometadata",
+  "version": "4.3.2-aionexus.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later WITH AdditionRef-AIOMetadata-FSL-linking",
+  "scripts": {
+    "build-info": "node scripts/generate-build-info.js"
+  },
+  "dependencies": {
+    "htmlparser2": "^12.0.0",
+    "@cospired/i18n-iso-languages": "^4.2.0",
+    "@fanart-tv/api": "^1.0.2",
+    "axios": "^1.21.1",
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^12.11.1",
+    "css-select": "^7.0.0",
+    "domutils": "^4.1.2",
+    "compression": "^1.8.2",
+    "consola": "^3.4.2",
+    "country-iso-2-to-3": "^1.1.0",
+    "dotenv": "^18.0.7",
+    "express": "^5.3.0",
+    "fetch-socks": "^1.3.3",
+    "framer-motion": "^14.1.0",
+    "ioredis": "^6.0.0",
+    "jose": "^6.2.12",
+    "kitsu": "^11.1.0",
+    "lru-cache": "^11.3.3",
+    "lz-string": "^1.5.0",
+    "lz4-napi": "^2.9.0",
+    "name-to-imdb": "^3.0.5",
+    "pg": "^8.20.0",
+    "serve-favicon": "^2.5.0",
+    "sharp": "^0.35.5",
+    "undici": "^8.12.4",
+    "xml2js": "^0.6.2",
+    "ioredis-mock": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.5",
+    "@types/d3-geo": "3.1.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "@types/topojson-client": "3.1.5"
+  }
+}

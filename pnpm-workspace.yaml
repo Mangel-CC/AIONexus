@@ -1,0 +1,28 @@
+packages:
+  - apps/*
+  - packages/*
+  - vendor/*
+  - integrations/*
+
+allowBuilds:
+  better-sqlite3: true
+  bcrypt: true
+  esbuild: true
+  sharp: true
+
+patchedDependencies:
+  stremthru: patches/stremthru.patch
+
+# Paquetes pequeños sustituidos por versiones propias (packages/sustitutos)
+overrides:
+  abstract-logging: link:packages/sustitutos/abstract-logging
+  boolbase: link:packages/sustitutos/boolbase
+  byte-length: link:packages/sustitutos/byte-length
+  country-iso-2-to-3: link:packages/sustitutos/country-iso-2-to-3
+  cross-fetch-ponyfill: link:packages/sustitutos/cross-fetch-ponyfill
+  uint8-util: link:packages/sustitutos/uint8-util
+  # La versión 5 depende de un tr46 sin aviso de licencia
+  whatwg-url@5: 14.2.0
+  # Versiones con sus avisos de seguridad corregidos
+  webdav>minimatch: 11.0.25
+  '@torbox/torbox-api>zod': 3.25.76

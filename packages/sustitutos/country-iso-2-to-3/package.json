@@ -1,0 +1,9 @@
+{
+  "name": "country-iso-2-to-3",
+  "version": "1.1.0-aionexus",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "AIONexus",
+  "main": "index.js",
+  "types": "index.d.ts"
+}

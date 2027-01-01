@@ -1,0 +1,88 @@
+# Al marcar una versión (v1.2.3) se construyen, prueban y publican las imágenes para amd64 y arm64.
+name: Versión
+on:
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+permissions:
+  contents: read
+env:
+  IMAGEN: ghcr.io/mangel-cc/aionexus
+jobs:
+  imagenes:
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { arq: amd64, equipo: ubuntu-24.04 }
+          - { arq: arm64, equipo: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.equipo }}
+    timeout-minutes: 60
+    env:
+      ARQ: ${{ matrix.arq }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Comprobar la etiqueta
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "La etiqueta debe tener la forma v1.2.3"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "La etiqueta no está en main"; exit 1; }
+      - name: Construir
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          etiquetas=(--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.version=$V")
+          docker build -f docker/Dockerfile -t "$IMAGEN:$V-$ARQ" "${etiquetas[@]}" --label org.opencontainers.image.licenses=AGPL-3.0-only .
+          docker build -t "$IMAGEN-cloudstream:$V-$ARQ" "${etiquetas[@]}" --label org.opencontainers.image.licenses=GPL-3.0-or-later servicios/cloudstream
+      - name: Probar
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          node --test docker/avisos.test.mjs
+          docker run --rm --network none -e SECRET_KEY="$(openssl rand -hex 32)" -e BASE_URL=http://localhost -e DATABASE_URI=sqlite:///tmp/prueba.db "$IMAGEN:$V-$ARQ" \
+            sh -c 'node --import /app/node_modules/tsx/dist/loader.mjs --test --test-force-exit $(find apps packages integrations vendor/aiometadata/addon/lib/instalacion.test.ts -name "*.test.ts" -not -path "*/node_modules/*")'
+          docker run --rm -v "$PWD/servicios/cloudstream:/origen:ro" gradle:9.4.1-jdk21 sh -c 'cp -r /origen /tmp/servicio && cd /tmp/servicio && gradle --no-daemon -q check'
+      - name: Reunir avisos
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          mkdir -p "avisos-$ARQ"
+          docker run --rm --entrypoint tar "$IMAGEN:$V-$ARQ" -C /app/avisos -cf - . | tar -xf - -C "avisos-$ARQ"
+          mkdir "avisos-$ARQ/cloudstream"
+          docker run --rm --entrypoint tar "$IMAGEN-cloudstream:$V-$ARQ" -C /avisos -cf - . | tar -xf - -C "avisos-$ARQ/cloudstream"
+          tar -czf "avisos-$ARQ.tar.gz" "avisos-$ARQ"
+      - name: Subir
+        env:
+          CLAVE: ${{ github.token }}
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          echo "$CLAVE" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGEN:$V-$ARQ"
+          docker push "$IMAGEN-cloudstream:$V-$ARQ"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: avisos-${{ matrix.arq }}
+          path: avisos-${{ matrix.arq }}.tar.gz
+  publicar:
+    needs: imagenes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - name: Unir arquitecturas y crear la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for i in "$IMAGEN" "$IMAGEN-cloudstream"; do
+            docker buildx imagetools create -t "$i:$V" -t "$i:latest" "$i:$V-amd64" "$i:$V-arm64"
+          done
+          # shellcheck disable=SC2016 # Son comillas de Markdown
+          printf 'Imágenes para amd64 y arm64:\n\n- `%s`\n- `%s`\n\nLos archivos `avisos-*.tar.gz` reúnen las licencias de los componentes y el origen de su código fuente.\n' "$IMAGEN:$V" "$IMAGEN-cloudstream:$V" > notas.md
+          gh release create "$GITHUB_REF_NAME" avisos-*.tar.gz --repo "$GITHUB_REPOSITORY" --verify-tag --title "$V" --notes-file notas.md

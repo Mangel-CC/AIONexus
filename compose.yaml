@@ -1,0 +1,80 @@
+services:
+  aionexus:
+    image: ghcr.io/mangel-cc/aionexus:${VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "${ESCUCHA:-127.0.0.1}:${PUERTO:-3000}:3000"
+    environment:
+      BASE_URL: ${BASE_URL:-http://localhost:3000}
+      SECRET_KEY: ${SECRET_KEY:?Genera una clave hexadecimal de 32 bytes}
+      PANEL_CLAVE: ${PANEL_CLAVE:?Define la contraseña inicial}
+      AIONEXUS_CODIGO_URL: ${AIONEXUS_CODIGO_URL:-https://github.com/Mangel-CC/AIONexus}
+      MDSTRM_CLIENT_ID: ${MDSTRM_CLIENT_ID:-}
+      TRADUCTOR_URL: ${TRADUCTOR_URL:-}
+      TRADUCTOR_MODELO: ${TRADUCTOR_MODELO:-}
+      TRADUCTOR_CLAVE: ${TRADUCTOR_CLAVE:-}
+      AIONEXUS_AUDIO_URLS: ${AIONEXUS_AUDIO_URLS:-}
+      SEASONAL_LATINO_URL: ${SEASONAL_LATINO_URL:-}
+      AIONEXUS_REGION: ${AIONEXUS_REGION:-}
+      AIONEXUS_FORMATO_FECHA: ${AIONEXUS_FORMATO_FECHA:-es}
+      ZONA_HORARIA: ${ZONA_HORARIA:-UTC}
+      AIONEXUS_PREPARAR_ANIME: ${AIONEXUS_PREPARAR_ANIME:-0}
+      CLOUDSTREAM_URL: ${CLOUDSTREAM_URL:-}
+      CLOUDSTREAM_TOKEN: ${CLOUDSTREAM_TOKEN:-}
+    volumes:
+      - datos:/app/data
+    restart: unless-stopped
+  # HTTPS automático: docker compose --profile https up -d
+  https:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [https]
+    command: caddy reverse-proxy --from ${DOMINIO:-localhost} --to aionexus:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificados:/data
+    depends_on:
+      - aionexus
+    restart: unless-stopped
+  # Plugins de CloudStream: docker compose --profile cloudstream up -d
+  cloudstream:
+    build: servicios/cloudstream
+    image: ghcr.io/mangel-cc/aionexus-cloudstream:${VERSION:-latest}
+    profiles: [cloudstream]
+    environment:
+      CLOUDSTREAM_TOKEN: ${CLOUDSTREAM_TOKEN:-}
+    volumes:
+      - plugins:/datos
+      - canal:/canal
+    depends_on: [cloudstream-ejecutor]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+    restart: unless-stopped
+  # Aquí corre el código de los plugins: sin red, sin secretos y sin escritura.
+  cloudstream-ejecutor:
+    build: servicios/cloudstream
+    image: ghcr.io/mangel-cc/aionexus-cloudstream:${VERSION:-latest}
+    profiles: [cloudstream]
+    command: ejecutor
+    network_mode: none
+    volumes:
+      - canal:/canal
+    read_only: true
+    tmpfs: ["/tmp:size=256m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 512
+    restart: unless-stopped
+volumes:
+  plugins:
+  canal:
+  datos:
+  certificados:
