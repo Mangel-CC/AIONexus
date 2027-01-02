@@ -1,4 +1,5 @@
 /** Filtro de catálogo por pistas de audio. La fuente de SEASONAL_LATINO_URL solo informa Latino. */
+import fs from 'node:fs';
 import { IDIOMAS } from '@aionexus/modelo';
 import { leerTmdb, guardarTmdb, idiomaAlmacen } from './almacen-tmdb.js';
 
@@ -41,6 +42,25 @@ async function latinos(f: Fuente, tipo: 'movie' | 'tv', ids: string[]): Promise<
 
 const PAGINAS = 10, LOTE = 50, FRESCO = 6 * 3600e3;
 const listas = new Map<string, { at: number; lista: Promise<any[]> }>();
+/** Listas ya armadas, también en disco: armar una tarda alrededor de un minuto y nadie debe esperarla dos veces. */
+const hechas: Record<string, { at: number; lista: any[] }> = {}, renovando = new Set<string>();
+const VIEJA = 30 * 86400e3, REINTENTO = 15 * 60e3;
+let archivo = '';
+export function guardarAnimeEn(ruta: string) {
+  archivo = ruta;
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(ruta, 'utf8')) as typeof hechas))
+      if (Array.isArray(v?.lista) && v.lista.length && Date.now() - v.at < VIEJA) { hechas[k] = v; listas.set(k, { at: v.at, lista: Promise.resolve(v.lista) }); }
+  } catch { /* aún no hay listas guardadas */ }
+}
+function anotar(k: string, lista: any[]) {
+  if (!lista.length) return;
+  hechas[k] = { at: Date.now(), lista };
+  listas.set(k, { at: Date.now(), lista: Promise.resolve(lista) });
+  if (!archivo) return;
+  try { fs.writeFileSync(`${archivo}.tmp`, JSON.stringify(hechas), { mode: 0o600 }); fs.renameSync(`${archivo}.tmp`, archivo); }
+  catch (e: any) { console.warn(`[anime con audio] lista sin guardar en disco: ${e?.message}`); }
+}
 export async function consultarSerie(llave: string, fichas: string, ruta: string, filtros: Record<string, string>) {
   const q = new URLSearchParams({ api_key: llave, language: fichas, ...filtros });
   const r = await fetch(`https://api.themoviedb.org/3/${ruta}?${q}`, { signal: AbortSignal.timeout(10000) });
@@ -63,14 +83,15 @@ export async function descubrirAnime(llave: string, fichas: string, filtros: Rec
 
 /**
  * Los animes más populares de TMDB que la fuente tiene con ese audio, en orden de popularidad. Una sola lista por
- * idioma para todos los perfiles, 6 h. Si falla TMDB o la fuente lanza error: así no se guarda un catálogo vacío.
+ * idioma para todos los perfiles; pasadas 6 h se entrega la anterior y se renueva por detrás. Si falla TMDB o la
+ * fuente lanza error: así no se guarda un catálogo vacío.
  */
 export function animeConAudio(idioma: string, llave: string | undefined, fichas: string): Promise<any[]> {
   const f = fuente(idioma);
   if (!f || !llave || f.original === 'ja') return Promise.resolve([]);
   const k = `${idioma}|${fichas}`, g = listas.get(k);
-  if (g && Date.now() - g.at < FRESCO) return g.lista;
-  const lista = (async () => {
+  if (g && (renovando.has(k) || Date.now() - g.at < FRESCO)) return g.lista;
+  const armar = async () => {
     const vistos = await descubrirAnime(llave, fichas);
     const ids = [...vistos.keys()], salida: any[] = [];
     for (let i = 0; i < ids.length; i += LOTE) {   // lotes cortos: la fuente calcula los títulos nuevos uno por uno
@@ -79,9 +100,16 @@ export function animeConAudio(idioma: string, llave: string | undefined, fichas:
       salida.push(...lote.filter((id) => audio[id]).map((id) => vistos.get(id)));
     }
     return salida;
-  })();
+  };
+  if (g) {
+    renovando.add(k);
+    // Si falla se sigue con la anterior y se intenta otra vez más tarde.
+    void armar().then((l) => { if (l.length) anotar(k, l); else g.at = Date.now() - FRESCO + REINTENTO; }, () => { g.at = Date.now() - FRESCO + REINTENTO; }).finally(() => renovando.delete(k));
+    return g.lista;
+  }
+  const lista = armar();
   listas.set(k, { at: Date.now(), lista });
-  lista.catch(() => { if (listas.get(k)?.lista === lista) listas.delete(k); });
+  lista.then((l) => anotar(k, l), () => { if (listas.get(k)?.lista === lista) listas.delete(k); });
   return lista;
 }
 

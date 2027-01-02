@@ -14,7 +14,7 @@ import { armarGuia, type Guia } from './guia.js';
 import { idiomaCorto } from './video.js';
 import { AddonsTv, catalogosAutomaticos, entradasDeAddon, leerRef, porPais, marcaDe, type AddonDetectado, type AddonTv, type AjusteAddon } from './addons.js';
 
-export interface ConfigTv { paises: string[]; ocultarLocales: boolean; listas: ListaTv[]; fuentes?: Record<string, string[]>; ultimas?: Record<string, string[]>; /** Por id de addon; sin ajuste, automático. */ addons?: Record<string, AjusteAddon> }
+export interface ConfigTv { paises: string[]; ocultarLocales: boolean; listas: ListaTv[]; fuentes?: Record<string, string[]>; ultimas?: Record<string, string[]>; /** Por id de addon; sin ajuste, automático. */ addons?: Record<string, AjusteAddon>; /** Inicio de los identificadores («tv:»); otro valor conserva los canales guardados con un addon anterior. */ prefijo?: string }
 export interface EstadoLista { entradas?: number; error?: string }
 interface Org extends DatosOrg { t: number; logos: Record<string, string[]>; idiomas: Record<string, string[]> }
 /** Lo único de iptv-org que queda en memoria; el resto (32 mil canales) se lee del disco al armar el catálogo. */
@@ -55,6 +55,7 @@ export class MotorTv {
   ajuste(id: string): AjusteAddon { return this.config.addons?.[id] ?? { activo: true }; }
   catalogosUsados(a: AddonDetectado): string[] { const c = this.ajuste(a.id).catalogos; return c ? c.filter((x) => a.catalogos.some((y) => y.id === x)) : catalogosAutomaticos(a.catalogos, this.config.paises); }
   private usados() { return this.detectados.filter((a) => this.ajuste(a.id).activo); }
+  get prefijo() { const p = this.config.prefijo ?? ''; return /^[a-z]{2,12}:$/.test(p) ? p : 'tv:'; }
   async detectar() { this.detectados = await this.addons.detectar(); return this.detectados; }
 
   async iniciar() {

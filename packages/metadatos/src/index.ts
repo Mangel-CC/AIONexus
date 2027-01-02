@@ -17,7 +17,7 @@ import { ANIME_NUEVO, ANIME_DOBLADO, OPCIONALES, CALENDARIO, COLECCIONES, leerBi
 export * from './episodios.js';
 export * from './biblioteca.js';
 export * from './fichas.js';
-export { filtrarLatino, hayFuenteAudio } from './latino.js';
+export { filtrarLatino, guardarAnimeEn, hayFuenteAudio } from './latino.js';
 export * from './cuentas.js';
 export { etiquetasDePlataformas } from './plataformas.js';
 import { etiquetasDePlataformas, plataformasEnRegion } from './plataformas.js';

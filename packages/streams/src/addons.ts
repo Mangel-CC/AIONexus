@@ -44,7 +44,6 @@ export const ADDONS_INTEGRADOS: { id: string; nombre: string; ofrece: Recurso[] 
   { id: 'seadex', nombre: 'SeaDex', ofrece: ['stream'] },
   { id: 'torrent-galaxy', nombre: 'TorrentGalaxy', ofrece: ['stream'] },
   { id: 'therarbg', nombre: 'TheRARBG', ofrece: ['stream'] },
-  { id: 'library', nombre: 'Biblioteca', ofrece: ['stream', 'catalog', 'meta'] },
   { id: 'anime-kitsu', nombre: 'Anime Kitsu', ofrece: ['catalog', 'meta'] },
   { id: 'opensubtitles', nombre: 'OpenSubtitles', ofrece: ['subtitles'] },
   { id: 'opensubtitles-v3-plus', nombre: 'OpenSubtitles V3+', ofrece: ['subtitles'] },

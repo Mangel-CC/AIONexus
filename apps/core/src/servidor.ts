@@ -17,7 +17,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { Perfiles } from '@aionexus/perfiles';
 import { SERVICIOS, claveServicio, leerServicio, leerGenerales, usarAddonsEnPausa, catalogoDeAddon, pedirAddon, pedirPorSalida, usarSalidas, iniciarStreams, leerSalidas, enlaceAddon, iniciarAnimeStreams, adelantarDatos, cerrarStreams, streamsDePerfil, subtitulosDePerfil, registrarAddonPropio, manifestIntegrado, streamsIntegrado } from '@aionexus/streams';
-import { ANIME_NUEVO, titulosRomaji, configurarDescripciones, CALENDARIO, COLECCIONES, calendario, ponerRegion, soloLatino, ocultarVisto, filtrarLatino, usarNuvio, defsDePerfil, tituloLocal, recursosArte, ficha, idPorTitulo, catalogo, catalogosManifest, limpiar, idParaStreams, episodiosEmitidos, edadEstreno, especialComoPelicula, equivalentesEpisodio, siguienteEpisodio, iniciarMapeosAnime, configurarAnime, usaAnime, renovarFuente, titulosDe, enCines, CATALOGO_BUSQUEDA } from '@aionexus/metadatos';
+import { ANIME_NUEVO, guardarAnimeEn, titulosRomaji, configurarDescripciones, CALENDARIO, COLECCIONES, calendario, ponerRegion, soloLatino, ocultarVisto, filtrarLatino, usarNuvio, defsDePerfil, tituloLocal, recursosArte, ficha, idPorTitulo, catalogo, catalogosManifest, limpiar, idParaStreams, episodiosEmitidos, edadEstreno, especialComoPelicula, equivalentesEpisodio, siguienteEpisodio, iniciarMapeosAnime, configurarAnime, usaAnime, renovarFuente, titulosDe, enCines, CATALOGO_BUSQUEDA } from '@aionexus/metadatos';
 import { registrarPistasArte, reescribir, miniaturas, fotograma, valoracionesGuardadas, type Resenas, respuestaPoster } from '@aionexus/arte';
 import { ordenar, cargarReglas, reglaDe, masDe4K } from '@aionexus/reproduccion';
 import { registrarCloudstream } from './cloudstream.js';
@@ -434,7 +434,7 @@ app.get<{ Params: { token: string; type: string; id: string } }>('/p/:token/stre
         for (const s of todos) delete s._reservas;
         if (!compartir) reservas(todos, visibles, pistas);
       },
-      postproceso: async (ss, info) => { req.log.debug({ info }, 'info del pedido'); const specsPorStream = await pistasPropias(ss); const elegir = async (lista: any[]) => ordenar(lista, p.efectivas, verificador, { specsPorStream,
+      postproceso: async (ss, info) => { req.log.debug({ info }, 'info del pedido'); const specsPorStream = await pistasPropias(ss); const soloCines = tipo === 'movie' && (await enCines(p, cred, id).catch(() => false)); const elegir = async (lista: any[]) => ordenar(lista, p.efectivas, verificador, { specsPorStream, enCines: soloCines,
         tipo: info.tipo, anio: info.anio, anioFin: info.anioFin, temporada: info.temporada ?? temporadaDeId(id), temporadasAlternas: pares.map(([a]) => a), temporadaPacks: eq.temporadaPacks, anime: info.anime,
         episodio: info.episodio ?? episodioDeId(id), titulo: info.titulo, reglas: REGLAS,
         origenEspana: (!info.idiomaOriginal || /^(es|spa|spanish)$/i.test(info.idiomaOriginal)) && (await origenEspana(p, tipo, comoPelicula ?? pedido)),
@@ -451,15 +451,9 @@ app.get<{ Params: { token: string; type: string; id: string } }>('/p/:token/stre
         ss = resto.length ? resto : vivos;
         o = await elegir(ss);
       }
+      if (soloCines) req.log.info({ id, recibidas: ss.length, quedan: o.streams.length }, 'en cines: solo versiones comprobadas');
       registrarPistasArte(p, id, o.analisis.values());
       for (const x of extensiones) x.analizadas?.({ id, clave: claveG, perfil: p, analisis: o.analisis, paginas: info.paginas ?? [], vencidas: soloPropios ? vencidas : [], parcial: soloPropios, t: soloPropios ? previas?.t ?? 0 : Date.now() });
-      // Película que sigue solo en cines: solo lo verificado (pistas leídas) y sin marca de grabación de cine (CAM/TS/TC).
-      if (tipo === 'movie' && (await enCines(p, cred, id).catch(() => false))) {
-        const antes = o.streams.length;
-        const deCine = /\b(hd)?(cam|ts|tc)(rip)?\b|telesync|telecine/i;
-        o.streams = o.streams.filter((x: any) => o.analisis.get(x)?.audio != null && !deCine.test([x?.filename, x?.folderName, x?.parsedFile?.title, x?.parsedFile?.quality].filter(Boolean).join(' ')));
-        if (antes !== o.streams.length) req.log.info({ id, escondidas: antes - o.streams.length }, 'en cines: versiones sin verificar escondidas');
-      }
       const etq = (info.temporada ?? temporadaDeId(id)) != null && (info.episodio ?? episodioDeId(id)) != null ? ` T${info.temporada ?? temporadaDeId(id)}E${info.episodio ?? episodioDeId(id)}` : '';
       pistas.clear();
       for (const x of o.streams) {
@@ -831,6 +825,7 @@ registrarPanel(app, perfiles, salud, registro, { portadas, clave: PANEL_CLAVE, s
   vistaPoster: async (id, pedido, arte) => { const p = perfiles.efectivo(id); return p ? posterDe(arte === undefined ? p : { ...p, efectivas: { ...p.efectivas, arte } }, pedido) : null; } });
 
 app.log.info(`verificador: ${verificador?.nombre ?? 'ninguno'}`);
+guardarAnimeEn(path.join(DATA, 'anime-audio.json'));
 configurarDescripciones(new CacheDisco(path.join(DATA, 'descripciones.db'), { vida: 180 * 86400e3, maximo: 10000 }));
 configurarAnime(DATA, () => {
   if (process.env.AIONEXUS_PREPARAR_ANIME === '1')

@@ -74,7 +74,7 @@ export function importarAIOStreams(cfg: Record<string, any>, existentes: { id: s
     instancia = String(p.instanceId ?? '');
     if (SUBTITULOS.has(p.type)) { subs.push(p.type); if (ADDONS_INTEGRADOS.some((x) => x.id === p.type)) generales.push(general(p.type, nombre, { ...o, resources: ['subtitles'] }, 8000)); continue; }
     if (INCLUIDOS[p.type]) { addons.push(INCLUIDOS[p.type]); generales.push(general(INCLUIDOS[p.type], nombre, o, 15000)); continue; }
-    if (p.type === 'library' || p.type === 'anime-kitsu') { generales.push(general(p.type, nombre, o, 15000)); continue; }
+    if (p.type === 'anime-kitsu') { generales.push(general(p.type, nombre, o, 15000)); continue; }
     if (p.type === 'custom' || p.type === 'penguplay') {
       const url = String(o.manifestUrl ?? '');
       const host = servidorDe(url) || (p.type === 'penguplay' ? 'pengu.uk' : '');

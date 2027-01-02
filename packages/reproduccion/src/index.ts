@@ -94,6 +94,14 @@ export function fuentePobre(s: PS): boolean {
   return /\b(cam|hdcam|ts|hdts|telesync|tc|telecine|scr|screener)\b/i.test(String(s?.parsedFile?.quality || ''));
 }
 
+const DE_CINE = /\b(hd|hq)?(cam|ts|tc)(rip)?\b|\b(hd)?ts? ?scr\b|telesync|telecine/i;
+/** Imagen o sonido grabados en una sala (CAM, TS, TC) o audio de micrófono (MIC). */
+export function grabadaEnCine(s: PS, titulo = ''): boolean {
+  const limpio = (x: unknown) => String(x ?? '').replace(/[._\-\[\]()]+/g, ' ');
+  const texto = [s?.filename, s?.folderName, s?.parsedFile?.title, s?.parsedFile?.quality].map(limpio).join(' ');
+  return DE_CINE.test(texto) || (/\bmic\b/i.test(texto) && !/\bmic\b/i.test(limpio(titulo)));
+}
+
 /** Dentro de 1080p+: 4K primero. */
 export function rangoResolucion(s: PS): number {
   const r = String(s?.parsedFile?.resolution || '').toLowerCase();
@@ -226,7 +234,7 @@ export function descartarPorForma(s: PS, tipo: string, pedido: Pedido = {}): boo
 export const HOSTS_BLOQUEADOS = ['player.zilla-networks.com', ...String(process.env.AIONEXUS_HOSTS_BLOQUEADOS ?? '').split(',').map((h) => h.trim()).filter(Boolean)];
 const hostBloqueado = (s: PS, hosts: string[]) => { let u = String(s?.url ?? ''); try { u = decodeURIComponent(u); } catch { /* tal cual */ } return hosts.some((h) => u.includes(h)); };
 
-export interface OpcionesOrden { /** Pistas ya leídas de versiones sin hash. */ specsPorStream?: Map<PS, Especificacion>; tipo?: string; anio?: number; anioFin?: number; temporada?: number; temporadasAlternas?: number[]; temporadaPacks?: number | null; episodio?: number; titulo?: string; anime?: boolean; origenEspana?: boolean; reglas?: ReglaAddon[]; hostsBloqueados?: string[] }
+export interface OpcionesOrden { /** Película que sigue en cines: solo versiones con el audio comprobado y sin grabaciones de sala. */ enCines?: boolean; /** Pistas ya leídas de versiones sin hash. */ specsPorStream?: Map<PS, Especificacion>; tipo?: string; anio?: number; anioFin?: number; temporada?: number; temporadasAlternas?: number[]; temporadaPacks?: number | null; episodio?: number; titulo?: string; anime?: boolean; origenEspana?: boolean; reglas?: ReglaAddon[]; hostsBloqueados?: string[] }
 
 export async function ordenar(entrada: PS[], prefs: Preferencias, verificador?: Verificador, op: OpcionesOrden = {}): Promise<{ streams: PS[]; analisis: Map<PS, Analisis> }> {
   let streams = filtrarTemporada(filtrarAnio(entrada, op.tipo ?? '', op.anio, 1, op.anioFin), op.tipo === 'series' ? op.temporada : undefined, op.temporadasAlternas)
@@ -259,6 +267,8 @@ export async function ordenar(entrada: PS[], prefs: Preferencias, verificador?: 
       s.parsedFile = { ...s.parsedFile, subtitles: suyos.slice(0, 1) };
     }
   }
+  // Antes que el idioma: si no, las que solo anuncian el idioma quitan a las comprobadas y luego no queda ninguna.
+  if (op.enCines) streams = streams.filter((s) => analisis.get(s)!.audio != null && !grabadaEnCine(s, op.titulo));
   // Idioma estricto: solo grupos útiles (principal, japonés+subs, castellano de España, anime japonés).
   if (prefs.idiomaEstricto) {
     const utiles = streams.filter((s) => analisis.get(s)!.grupo < 3 || analisis.get(s)!.grupo === 9);

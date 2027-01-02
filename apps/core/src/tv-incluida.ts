@@ -10,11 +10,15 @@ import type { Perfiles } from '@aionexus/perfiles';
 import { escribirXmltv, GENEROS, idUrl, PIEZAS, type Canal, type MotorTv, type Pieza } from '@aionexus/tv';
 
 const PAGINA = 100;
+const enlaceDe = (perfiles: Perfiles, id: string) => { try { return String(JSON.parse(perfiles.credencialDe(`addon:${id.slice(7)}`, '') ?? '{}').url ?? ''); } catch { return ''; } };
+/** El enlace es de la TV incluida, aunque el addon tenga otro nombre. */
+export const esTvIncluida = (url: string) => /\/tv\/[0-9a-f]{32}\/manifest\.json$/.test(url);
+export const usaTvIncluida = (perfiles: Perfiles, g: { id: string }[]) => g.some((a) => a.id.startsWith('custom:') && esTvIncluida(enlaceDe(perfiles, a.id)));
 /** Addons generales activos con enlace propio; ni la TV incluida ni el motor externo, que ya salen de las mismas listas. */
 export function addonsInstalados(perfiles: Perfiles) {
   const externo = (process.env.TVMX_URL || '').replace(/\/+$/, '');
-  return (leerGenerales(perfiles.credencialDe('addons-generales', '') ?? undefined) ?? []).filter((a) => a.activo && a.id.startsWith('custom:') && a.id !== 'custom:tv-en-vivo').flatMap((a) => {
-    try { const url = String(JSON.parse(perfiles.credencialDe(`addon:${a.id.slice(7)}`, '') ?? '{}').url ?? ''); return url && !(externo && url.startsWith(externo)) ? [{ id: a.id, nombre: a.nombre, url }] : []; } catch { return []; }
+  return (leerGenerales(perfiles.credencialDe('addons-generales', '') ?? undefined) ?? []).filter((a) => a.activo && a.id.startsWith('custom:')).flatMap((a) => {
+    const url = enlaceDe(perfiles, a.id); return url && !esTvIncluida(url) && !(externo && url.startsWith(externo)) ? [{ id: a.id, nombre: a.nombre, url }] : [];
   });
 }
 export const claveTv = (secreto: string) => createHmac('sha256', secreto).update('tv-en-vivo').digest('hex').slice(0, 32);
@@ -25,18 +29,18 @@ export function registrarTv(app: FastifyInstance, tv: MotorTv, o: { clave: strin
   const canal = (id: string) => tv.canales.get(id);
   const meta = (c: Canal) => {
     const g = tv.genero(c), a = tv.ahora(c);
-    return { id: `tv:${c.id}`, type: 'tv', name: c.nombre, poster: tv.imagen(c, 'p', base), posterShape: 'poster', logo: tv.imagen(c, 't', base), background: tv.imagen(c, 'f', base), genres: [g], description: a ? `Ahora: ${a.t}${a.d ? `\n${a.d}` : ''}` : g };
+    return { id: `${tv.prefijo}${c.id}`, type: 'tv', name: c.nombre, poster: tv.imagen(c, 'p', base), posterShape: 'poster', logo: tv.imagen(c, 't', base), background: tv.imagen(c, 'f', base), genres: [g], description: a ? `Ahora: ${a.t}${a.d ? `\n${a.d}` : ''}` : g };
   };
   const manifest = () => {
     const usados = new Set(tv.visibles().map((c) => tv.genero(c)));
-    return { id: 'dev.aionexus.tv', version: '1.0.0', name: tv.nombre, description: 'Canales de TV en vivo con cambio automático de fuente.', resources: ['catalog', 'meta', 'stream'], types: ['tv'], idPrefixes: ['tv:'],
+    return { id: 'dev.aionexus.tv', version: '1.0.0', name: tv.nombre, description: 'Canales de TV en vivo con cambio automático de fuente.', resources: ['catalog', 'meta', 'stream'], types: ['tv'], idPrefixes: [tv.prefijo],
       catalogs: tv.activa ? [{ type: 'tv', id: 'tv.canales', name: tv.nombre, extra: [{ name: 'genre', options: GENEROS.filter((g) => usados.has(g)) }, { name: 'search' }, { name: 'skip' }] }] : [], behaviorHints: { configurable: false } };
   };
   type P = { Params: { clave: string; '*': string } };
   app.get<P>('/tv/:clave/*', async (req, rep) => {
     if (!entra(req.params.clave, rep)) return rep;
     const ruta = req.raw.url!.split('?')[0].split('/').slice(3).map((x) => { try { return decodeURIComponent(x); } catch { return x; } }), [r, x, y] = ruta, sin = (s = '') => s.replace(/\.(json|m3u8|ts|mp4|png|jpg)$/, '');
-    const id = (s = '') => sin(s).replace(/^tv:/, '');
+    const id = (s = '') => { const x = sin(s); return x.startsWith(tv.prefijo) ? x.slice(tv.prefijo.length) : x; };
     if (r === 'manifest.json') return manifest();
     if (r === 'catalog' && x === 'tv') {
       const q = new URLSearchParams(sin(req.raw.url!.split('?')[0].split('/')[6])), salto = Math.max(0, Number(q.get('skip')) || 0);

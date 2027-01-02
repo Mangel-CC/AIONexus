@@ -20,6 +20,7 @@ import type { AjustesCloudstream } from './cloudstream.js';
 import { admitePortada } from './portadas.js';
 import { vistaPortadas } from './panel-portadas.js';
 import { estadoTv, filtroExterno, guardarListasTv, leerListaExterna, listaValida, traerListasTv, tvConfigurada } from './tv.js';
+import { usaTvIncluida } from './tv-incluida.js';
 import { nombresPropios, FORMATO_CASA, vistaPreviaFormato, importarAIOStreams, catalogosDeAddons, leerGenerales, leerSalidas, proxyValido, servidorDe, probarSalida, pedirPorSalida, pedirAddonNuevo, releerSalidas, DIRECTA, cambiarLlaveTorbox, generalesDesdePerfil, SERVICIOS as DESCARGA, claveServicio, escribirServicio, leerServicio, servicioDe, servicioEnEnlace, enlaceConServicio, type DatosServicio, recursosDeManifiesto, tiempoValido, RECURSOS, TIPOS_MEDIO, ADDONS_INTEGRADOS, type AddonGeneral, type Recurso, type TipoMedio } from '@aionexus/streams';
 import { ANIME_DOBLADO, hayFuenteAudio, importarAIOMetadata, catalogosDerivados, configDePerfil, valoresFichas, CAMPOS_FICHAS, type ValorFicha, traktDisponible, traktPedirCodigo, traktSondear, traktDesconectar, simklDisponible, simklPedirCodigo, simklSondear, simklDesconectar, anilistDisponible, anilistUrl, anilistGuardar, malDisponible, malIniciar, malTerminar, olvidarToken, mdblistUsuario, type CodigoDispositivo, type EstadoDispositivo } from '@aionexus/metadatos';
 import type { Perfiles } from '@aionexus/perfiles';
@@ -758,7 +759,7 @@ ${campoTexto({ nombre: 'nombre', etiqueta: tr("Nombre"), valor: a.nombre, requer
 <input type="hidden" name="biblioteca" value="0">${casilla('biblioteca', tr("Es de biblioteca (sus versiones se marcan como tuyas)"), !!a.biblioteca)}
 <input type="hidden" name="formatoPropio" value="0">${casilla('formatoPropio', tr("Usar el formato del propio addon"), !!a.formatoPropio)}
 <input type="hidden" name="mostrarTodo" value="0">${casilla('mostrarTodo', tr("Mostrar todos sus resultados (sin filtros)"), !!a.mostrarTodo)}</div>
-${salidas().lista.length && a.id !== 'library' ? html`<div class="ax-campo" style="margin-bottom:12px"><label for="sal-${i}">${tr("Conexión")}</label>${selectorSalida('salida', `sal-${i}`, a.salida, nombreSalida(salidas().addons))}<span class="ax-ayuda">${tr("Por dónde se piden sus datos.")}</span></div>` : ''}
+${salidas().lista.length ? html`<div class="ax-campo" style="margin-bottom:12px"><label for="sal-${i}">${tr("Conexión")}</label>${selectorSalida('salida', `sal-${i}`, a.salida, nombreSalida(salidas().addons))}<span class="ax-ayuda">${tr("Por dónde se piden sus datos.")}</span></div>` : ''}
 ${campoTexto({ nombre: 'segundos', etiqueta: tr("Tiempo máximo de espera (segundos)"), tipo: 'number', valor: String(Math.round(a.timeout / 1000)), requerido: true, ayuda: tr("De 2 a 60.") })}
 ${a.id.startsWith('custom:') ? campoTexto({ nombre: 'url', etiqueta: tr("Reemplazar enlace (opcional)"), tipo: 'url', auto: 'off', ayuda: tr("El enlace actual está oculto porque puede contener llaves.") }) : ''}
 ${(() => { const x = llaveDeAddon(a); return x ? html`<div style="margin-top:12px"><input type="hidden" name="llaveServicios" value="0">${casilla('llaveServicios', tr("Usar la llave de {0} guardada en Servicios", x.servicio.nombre), x.sigue)}<span class="ax-ayuda" style="display:block;margin-top:4px">${origenAddon(a)} ${tr("la recibe, también cuando la cambies.")}</span></div>` : ''; })()}
@@ -851,7 +852,7 @@ ${(() => { const x = llaveDeAddon(a); return x ? html`<div style="margin-top:12p
       await motor.configurar(c); cambio(que);
       // Con la TV lista entra en los addons generales, solo por sus catálogos.
       const g = generales(), id = 'tv-en-vivo', i = g.findIndex((a) => a.id === `custom:${id}`);
-      if (motor.activa && i < 0) { perfiles.guardarAddonCasa(id, 'TV en vivo', manifiesto, 15000, {}); g.push({ id: `custom:${id}`, nombre: 'TV en vivo', activo: true, timeout: 15000, ofrece: ['catalog'], recursos: ['catalog'] }); guardarGenerales(g); }
+      if (motor.activa && i < 0 && !usaTvIncluida(perfiles, g)) { perfiles.guardarAddonCasa(id, 'TV en vivo', manifiesto, 15000, {}); g.push({ id: `custom:${id}`, nombre: 'TV en vivo', activo: true, timeout: 15000, ofrece: ['catalog'], recursos: ['catalog'] }); guardarGenerales(g); }
     };
     const LISTO = () => tr("Los canales se actualizan en unos minutos.");
     app.post<{ Body: { huella?: string } }>('/panel/tv/traer', async (req, rep) => {
