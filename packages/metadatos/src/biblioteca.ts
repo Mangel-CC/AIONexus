@@ -52,9 +52,18 @@ export const ANIME_DOBLADO = 'audio.anime';
 
 export const ANIME_NUEVO = 'anime.latest';
 
+/** Para el carrusel «Destacado» de la app: solo títulos con imagen horizontal, logo y sinopsis. */
+export const DESTACADOS = 'aionexus.destacados';
+export const destacables = (metas: any[]) => {
+  const vistos = new Set<string>();
+  return metas.filter((m) => m?.id && m.background && m.background !== m.poster && m.logo && m.description && !vistos.has(m.id) && vistos.add(m.id)).slice(0, 20);
+};
+
 export const PREDEFINIDOS: DefCatalogo[] = [
   { id: ANIME_NUEVO, type: 'series', name: 'Anime con episodio nuevo', source: 'anime', enabled: false },
   { id: ANIME_DOBLADO, type: 'series', name: 'Anime doblado', source: 'audio', enabled: false },
+  { id: DESTACADOS, type: 'movie', name: 'Destacados · Películas', source: 'tmdb', enabled: false },
+  { id: DESTACADOS, type: 'series', name: 'Destacados · Series', source: 'tmdb', enabled: false },
   ...OPCIONALES,
   ...(['movie', 'series'] as const).flatMap((t) => [
     { id: 'tmdb.trending', type: t, name: t === 'movie' ? 'Tendencias en películas' : 'Tendencias en series', source: 'tmdb' },

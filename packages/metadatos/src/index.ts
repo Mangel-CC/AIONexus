@@ -13,7 +13,7 @@ import type { Credenciales, PerfilEfectivo } from '@aionexus/modelo';
 import { equivalencias, type EpisodioRef, type Equivalencias } from './episodios.js';
 import { animeConEpisodio } from './estrenos-anime.js';
 import { fechasAnime } from './fechas-anime.js';
-import { ANIME_NUEVO, ANIME_DOBLADO, OPCIONALES, CALENDARIO, COLECCIONES, leerBiblioteca, unirDefs, esDeAddon, extraDeAddon, type DefCatalogo } from './biblioteca.js';
+import { ANIME_NUEVO, ANIME_DOBLADO, DESTACADOS, destacables, OPCIONALES, CALENDARIO, COLECCIONES, leerBiblioteca, unirDefs, esDeAddon, extraDeAddon, type DefCatalogo } from './biblioteca.js';
 export * from './episodios.js';
 export * from './biblioteca.js';
 export * from './fichas.js';
@@ -175,6 +175,8 @@ export async function catalogosManifest(p: PerfilEfectivo, cred: Credenciales): 
   const opcional = (c: {id: string; type: string; name: string}) => {
     if (c.id === ANIME_NUEVO) return [{ id: c.id, name: c.name, type: 'series', extra: extraDeAddon(c as DefCatalogo) }];
     if (c.id === ANIME_DOBLADO) return hayFuenteAudio(p.efectivas.idiomas[0]) ? [{ id: c.id, name: c.name, type: 'series', extra: extraDeAddon(c as DefCatalogo) }] : [];
+    // Sin filtro obligatorio: la app solo ofrece como fuente de «Destacado» los catálogos que pueden salir en inicio.
+    if (c.id === DESTACADOS) return [{ id: c.id, name: c.name, type: c.type, extra: [] }];
     if (!OPCIONALES.some(x => x.id === c.id)) return undefined;
     if (c.id === COLECCIONES && !cred.tvdb) return [];
     const { id, name } = c;
@@ -213,7 +215,7 @@ export async function catalogosManifest(p: PerfilEfectivo, cred: Credenciales): 
 }
 
 /** Catálogos que arma el motor por su cuenta (no vienen de una definición). */
-export const esEspecial = (id: string) => id === ANIME_NUEVO || id === ANIME_DOBLADO || OPCIONALES.some(x => x.id === id) || /^(nuvio\.recommended|seasonal\.|aiom\.similar$|gemini\.search$|search\.)/.test(id);
+export const esEspecial = (id: string) => id === ANIME_NUEVO || id === ANIME_DOBLADO || id === DESTACADOS || OPCIONALES.some(x => x.id === id) || /^(nuvio\.recommended|seasonal\.|aiom\.similar$|gemini\.search$|search\.)/.test(id);
 
 /**
  * Cuenta de Nuvio para «Recomendado para ti»: quien llama (core) dice qué cuenta y perfil de Nuvio
@@ -274,7 +276,7 @@ export async function buscarCatalogo(type: string, id: string, extra: Record<str
   return { metas: r?.metas ?? [] };
 }
 
-export async function catalogo(p: PerfilEfectivo, cred: Credenciales, type: string, id: string, extra: Record<string, string> = {}) {
+export async function catalogo(p: PerfilEfectivo, cred: Credenciales, type: string, id: string, extra: Record<string, string> = {}): Promise<{ metas: any[] }> {
   if (directorioAnime && (type.startsWith('anime') || id.startsWith('search.anime'))) await iniciarMapeosAnime();
   const skip = Number(extra.skip || 0);
   const page = Math.floor(skip / 20) + 1;
@@ -303,6 +305,11 @@ export async function catalogo(p: PerfilEfectivo, cred: Credenciales, type: stri
     const fechas = process.env.ANIME_DATES_API_URL?.trim() ? fechasAnime : undefined;
     const lista = await animeConEpisodio(cred.tmdb, p.efectivas.idiomaMetadatos, fechas, true);
     return { metas: await paginaAnime(p, cred, lista, skip) };
+  }
+  if (id === DESTACADOS) {
+    if (skip || (type !== 'movie' && type !== 'series') || !p.efectivas.catalogos.some(c => c.id === id && c.type === type)) return { metas: [] };
+    const paginas = await Promise.all(['0', '20'].map((s) => catalogo(p, cred, type, 'tmdb.trending', { skip: s })));
+    return { metas: destacables(paginas.flatMap((r) => r.metas)).map(({ _catalogRank, ...m }) => m) };
   }
   if (id === ANIME_DOBLADO) return { metas: type === 'series' ? await animeDoblado(p, cred, skip) : [] };
   if (id === 'aiom.similar') return { metas: extra.similar ? await similares(p, cred, type, extra.similar) : [] };

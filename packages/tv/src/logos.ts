@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { bajar } from './hls.js';
+import { bajar, permitido, UA } from './hls.js';
 
 sharp.cache(false); sharp.concurrency(1); // pocas imágenes y de vez en cuando: mejor poca memoria
 // Gris claro: el blanco puro deslumbra con la habitación a oscuras. Oscuro si el logo es blanco o amarillo.
@@ -40,10 +40,22 @@ export async function piezasDeLogo(original: Buffer): Promise<Record<Pieza, Buff
   const deg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g"><stop offset="0" stop-color="rgb(${dom})"/><stop offset=".4" stop-color="rgb(${dom})" stop-opacity=".44"/><stop offset=".86" stop-color="rgb(${dom})" stop-opacity="0"/></linearGradient></defs><rect width="1280" height="720" fill="rgb(12,14,20)"/><rect width="1280" height="720" fill="url(#g)"/></svg>`);
   return { p: await sobre(400, 600, 320, 240), c: await sobre(400, 400, 312, 312), t: await sharp(d, crudo).extract(caja).resize(600, 220, { fit: 'inside' }).png().toBuffer(), f: await sharp(deg).jpeg({ quality: 85 }).toBuffer() };
 }
+const TOPE = 8_000_000;
+/** Otra forma de bajar una imagen cuando el sitio rechaza la conexión directa. */
+export type OtraSalida = (url: string, init?: RequestInit) => Promise<Response>;
+async function imagen(u: string, otra?: OtraSalida): Promise<Buffer> {
+  try { return (await bajar(u, { ms: 20_000, limite: TOPE })).datos; }
+  catch (e) {
+    if (!otra || !(await permitido(u))) throw e;
+    const r = await otra(u, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok || Number(r.headers.get('content-length')) > TOPE) { await r.body?.cancel(); throw e; }
+    const b = Buffer.from(await r.arrayBuffer()); if (b.length > TOPE) throw e; return b;
+  }
+}
 /** Prueba los logos en orden; true si se guardaron las piezas `<nombre>-<pieza>`. */
-export async function guardarLogo(dir: string, nombre: string, urls: string[]): Promise<boolean> {
+export async function guardarLogo(dir: string, nombre: string, urls: string[], otra?: OtraSalida): Promise<boolean> {
   for (const u of urls) try {
-    const x = await piezasDeLogo((await bajar(u, { ms: 20_000, limite: 8_000_000 })).datos);
+    const x = await piezasDeLogo(await imagen(u, otra));
     await mkdir(dir, { recursive: true });
     for (const k of ['c', 't', 'f', 'p'] as const) await writeFile(join(dir, `${nombre}-${k}.${PIEZAS[k]}`), x[k]);
     return true;

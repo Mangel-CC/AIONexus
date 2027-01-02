@@ -130,6 +130,14 @@ export const pedirPorSalida: typeof fetch = async (entrada, init) => {
   return porSalida(outboundFor(new URL(url)), url, init);
 };
 
+/** Por la primera salida guardada, para sitios que rechazan la conexión directa. Sin salidas, error. */
+export const pedirPorOtraSalida = async (url: string, init?: RequestInit): Promise<Response> => {
+  const x = leerActual?.().salidas.lista[0];
+  if (!x) throw new Error('sin otra salida');
+  await listo();
+  return fetchThroughProxy(url, init, x.url);
+};
+
 const vivos = new Map<string, { t: number; v: Promise<boolean> }>();
 /** Dirección del proxy, o undefined si no responde y se permite salir directo. Lo comprobado vale un minuto. */
 export async function proxyDisponible(x: Outbound | undefined): Promise<string | undefined> {

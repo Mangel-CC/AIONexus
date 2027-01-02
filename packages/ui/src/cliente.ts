@@ -16,7 +16,7 @@ document.addEventListener('click', async (e) => {
     else if (s.dataset.recargar) location.reload();
   }
 });
-document.addEventListener('toggle', (e) => { const d = e.target; if (d.tagName === 'DETAILS') { const f = d.closest('div').parentElement.querySelector('form'); if (f) { f.style.display = d.open ? 'flex' : 'none'; if (d.open) f.querySelector('input[type=password]')?.focus(); } } }, true);
+document.addEventListener('toggle', (e) => { const d = e.target; if (d.tagName === 'DETAILS') { const f = d.closest('div').parentElement.querySelector('form.ax-llave'); if (f) { f.style.display = d.open ? 'flex' : 'none'; if (d.open) f.querySelector('input[type=password]')?.focus(); } } }, true);
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-vista]'); if (!b) return;
   const f = b.closest('form'); const v = document.getElementById('vista');
@@ -46,19 +46,20 @@ const pedirMuestras = (f, espera) => {
   const caja = document.getElementById(f.dataset.muestras), estado = caja.querySelector('[data-estado]');
   m.reloj = setTimeout(async () => {
     const corte = m.corte = new AbortController(), cuerpo = new URLSearchParams(new FormData(f)), imgs = [...caja.querySelectorAll('[data-muestra]')];
-    estado.textContent = ${JSON.stringify(tr("Actualizando la muestra…"))}; imgs.forEach((i) => i.classList.add('ax-espera'));
-    const bien = await Promise.all(imgs.map((i) => fetch(i.dataset.muestra, { method: 'POST', body: cuerpo, signal: corte.signal }).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => {
+    estado.textContent = ${JSON.stringify(tr("Actualizando la muestra…"))}; imgs.forEach((i) => i.classList.add('ax-espera')); let motivo = '';
+    const bien = await Promise.all(imgs.map((i) => fetch(i.dataset.muestra, { method: 'POST', body: cuerpo, signal: corte.signal }).then((r) => (r.ok ? r.blob() : r.text().then((t) => { if (r.status === 422) motivo = t; throw 0; }))).then((b) => {
       if (corte.signal.aborted) return false;
       const u = URL.createObjectURL(b), viejo = i.src; i.src = u; if (viejo.startsWith('blob:')) URL.revokeObjectURL(viejo);
       return true;
     }).catch(() => false)));
     if (corte.signal.aborted) return;
     imgs.forEach((i) => i.classList.remove('ax-espera'));
-    estado.textContent = bien.every(Boolean) ? ${JSON.stringify(tr("Así quedaría. Falta guardar."))} : ${JSON.stringify(tr("No se pudo dibujar la muestra con estos ajustes."))};
+    estado.textContent = bien.every(Boolean) ? ${JSON.stringify(tr("Así quedaría. Falta guardar."))} : motivo || ${JSON.stringify(tr("No se pudo dibujar la muestra con estos ajustes."))};
   }, espera);
 };
 document.addEventListener('change', (e) => { const f = e.target.closest('form[data-muestras]'); if (f) pedirMuestras(f, 150); });
 document.addEventListener('input', (e) => { const f = e.target.closest('form[data-muestras]'); if (f && !e.target.matches('select,[type=checkbox]')) pedirMuestras(f, 700); });
+document.querySelectorAll('form[data-muestras][data-pedir]').forEach((f) => pedirMuestras(f, 0));
 // Ventanas emergentes: abrir, cerrar con ✕ o tocando fuera.
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-abrir]'); if (a) { e.preventDefault(); a.closest('dialog')?.close(); document.getElementById(a.dataset.abrir)?.showModal(); return; }

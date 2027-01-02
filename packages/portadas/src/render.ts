@@ -50,8 +50,9 @@ function urlFoto(valor: unknown, ancho: string) {
   return origenFoto(/^\/[\w-]+\.(jpe?g|png|webp)$/i.test(valor) ? 'https://image.tmdb.org/t/p/'+ancho+valor : valor);
 }
 
-export function dibujar(p: Portada, items: Items, origen: Origen) {
+export function dibujar(p: Portada, items: Items, origen: Origen, corte?: AbortSignal) {
   return lienzos(async () => {
+    corte?.throwIfAborted();
     const params = new URLSearchParams(p.opciones);
     const mosaico = configFromParams(params), portada = coverConfigFromParams(params);
     const fondo = mosaico.imageType === 'backdrop';
@@ -64,6 +65,7 @@ export function dibujar(p: Portada, items: Items, origen: Origen) {
       return loadImage(bytes);
     };
     const fotos = await Promise.all(items.map(m => limitar(async () => {
+      corte?.throwIfAborted();
       const ancho = fondo ? 'w1280' : 'w500';
       const opciones: unknown[] = [];
       if (origen.detalle && m.tmdbId && /^\d+$/.test(m.tmdbId)) {

@@ -16,7 +16,7 @@ import { Readable } from 'node:stream';
 import path from 'node:path';
 import fs from 'node:fs';
 import { Perfiles } from '@aionexus/perfiles';
-import { SERVICIOS, claveServicio, leerServicio, leerGenerales, usarAddonsEnPausa, catalogoDeAddon, pedirAddon, pedirPorSalida, usarSalidas, iniciarStreams, leerSalidas, enlaceAddon, iniciarAnimeStreams, adelantarDatos, cerrarStreams, streamsDePerfil, subtitulosDePerfil, registrarAddonPropio, manifestIntegrado, streamsIntegrado } from '@aionexus/streams';
+import { SERVICIOS, claveServicio, leerServicio, leerGenerales, usarAddonsEnPausa, catalogoDeAddon, pedirAddon, pedirPorSalida, pedirPorOtraSalida, usarSalidas, iniciarStreams, leerSalidas, enlaceAddon, iniciarAnimeStreams, adelantarDatos, cerrarStreams, streamsDePerfil, subtitulosDePerfil, registrarAddonPropio, manifestIntegrado, streamsIntegrado } from '@aionexus/streams';
 import { ANIME_NUEVO, guardarAnimeEn, titulosRomaji, configurarDescripciones, CALENDARIO, COLECCIONES, calendario, ponerRegion, soloLatino, ocultarVisto, filtrarLatino, usarNuvio, defsDePerfil, tituloLocal, recursosArte, ficha, idPorTitulo, catalogo, catalogosManifest, limpiar, idParaStreams, episodiosEmitidos, edadEstreno, especialComoPelicula, equivalentesEpisodio, siguienteEpisodio, iniciarMapeosAnime, configurarAnime, usaAnime, renovarFuente, titulosDe, enCines, CATALOGO_BUSQUEDA } from '@aionexus/metadatos';
 import { registrarPistasArte, reescribir, miniaturas, fotograma, valoracionesGuardadas, type Resenas, respuestaPoster } from '@aionexus/arte';
 import { ordenar, cargarReglas, reglaDe, masDe4K } from '@aionexus/reproduccion';
@@ -522,7 +522,7 @@ const extraDe = (s?: string) => Object.fromEntries(new URLSearchParams((s || '')
  */
 const cacheCatalogos = new CacheDisco<{ metas: any[] }>(path.join(DATA, 'catalogos-cache.db'), { vida: 7 * 86400e3, maximo: 20000 });
 const enCurso = new Map<string, Promise<{ metas: any[] }>>();
-const frescura = (id: string) => id.startsWith('nuvio.recommended') ? 3 * 3600e3 : /trending|flixpatrol|seasonal|latest/.test(id) ? 3600e3 : 6 * 3600e3;
+const frescura = (id: string) => id.startsWith('nuvio.recommended') ? 3 * 3600e3 : /trending|flixpatrol|seasonal|latest|destacados/.test(id) ? 3600e3 : 6 * 3600e3;
 const huellaPerfil = (p: NonNullable<ReturnType<typeof perfiles.efectivo>>) => createHash('sha1').update(JSON.stringify(['títulos-2', p.efectivas.idiomaMetadatos, (p.efectivas as any).fichas, p.efectivas.catalogos, p.efectivas.metadatos])).digest('hex').slice(0, 12);
 async function metasCatalogo(p: NonNullable<ReturnType<typeof perfiles.efectivo>>, type: string, id: string, extra: Record<string, string>, esperar = false): Promise<{ metas: any[] }> {
   const cred = perfiles.credenciales(p.id);
@@ -787,7 +787,7 @@ let precalentamiento: Precalentamiento | undefined;
 ponerFormato(perfiles.credencialDe('formato-fecha', '') || process.env.AIONEXUS_FORMATO_FECHA);
 { const z = perfiles.credencialDe('zona-horaria', ''); if (ponerZona(z)) process.env.ZONA_HORARIA = z!; else process.env.ZONA_HORARIA ??= zona(); }
 // TV en vivo incluida: sin países ni listas no hace nada.
-const tv = new MotorTv(path.join(DATA, 'tv'), (m) => app.log.info(`tv: ${m}`), () => addonsInstalados(perfiles), pedirPorSalida);
+const tv = new MotorTv(path.join(DATA, 'tv'), (m) => app.log.info(`tv: ${m}`), () => addonsInstalados(perfiles), pedirPorSalida, pedirPorOtraSalida);
 registrarTv(app, tv, { clave: claveTv(SECRET_KEY), baseUrl: BASE_URL });
 await tv.iniciar();
 // Misma caché por perfil y mismas peticiones en curso que las filas del catálogo.

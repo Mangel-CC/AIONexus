@@ -43,7 +43,7 @@ export function leerMedia(txt: string, base: string): Media {
 
 const publicos = new Map<string, { t: number; v: boolean }>();
 /** Las listas son de terceros: nada de lo que apunten puede ser la red interna. */
-async function permitido(url: string): Promise<boolean> {
+export async function permitido(url: string): Promise<boolean> {
   let host: string; try { host = new URL(url).host; } catch { return false; }
   const hit = publicos.get(host);
   if (hit && Date.now() - hit.t < 60e3) return hit.v;

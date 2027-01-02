@@ -18,7 +18,7 @@ import { Directorio, vistaDirectorio } from './directorio.js';
 import { panelCloudstream } from './panel-cloudstream.js';
 import type { AjustesCloudstream } from './cloudstream.js';
 import { admitePortada } from './portadas.js';
-import { vistaPortadas } from './panel-portadas.js';
+import { muestraPortada, vistaPortadas } from './panel-portadas.js';
 import { estadoTv, filtroExterno, guardarListasTv, leerListaExterna, listaValida, traerListasTv, tvConfigurada } from './tv.js';
 import { usaTvIncluida } from './tv-incluida.js';
 import { nombresPropios, FORMATO_CASA, vistaPreviaFormato, importarAIOStreams, catalogosDeAddons, leerGenerales, leerSalidas, proxyValido, servidorDe, probarSalida, pedirPorSalida, pedirAddonNuevo, releerSalidas, DIRECTA, cambiarLlaveTorbox, generalesDesdePerfil, SERVICIOS as DESCARGA, claveServicio, escribirServicio, leerServicio, servicioDe, servicioEnEnlace, enlaceConServicio, type DatosServicio, recursosDeManifiesto, tiempoValido, RECURSOS, TIPOS_MEDIO, ADDONS_INTEGRADOS, type AddonGeneral, type Recurso, type TipoMedio } from '@aionexus/streams';
@@ -1195,7 +1195,7 @@ ${eventos.length === 100 ? html`<p style="margin-top:18px">${boton(tr("Más anti
       const vista = await vistaPortadas(motor,o.baseUrl,p.id,disponibles,id,datos);
       if (vista.error) return rep.code(404).send();
       if (vista.volver) { cambio(vista.cambio!,p.id); return rep.redirect(vista.volver,303); }
-      const contenido = html`<section class="ax-seccion"><h1 class="ax-titulo">${tr("Catálogos")}</h1>
+      const contenido = html`<section class="ax-seccion" style="overflow:visible"><h1 class="ax-titulo">${tr("Catálogos")}</h1>
         ${pestanasCatalogos('portadas',p.id)}
         ${pestanasPerfil(lista,p.id,id=>'/panel/portadas?perfil='+encodeURIComponent(id))}
         ${vista.contenido}</section>`;
@@ -1205,6 +1205,16 @@ ${eventos.length === 100 ? html`<p style="margin-top:18px">${boton(tr("Más anti
       mostrar(rep,req.query.perfil,req.query.editar));
     app.post<{Params:{id:string};Body:Record<string,string>}>('/panel/portadas/:id',async(req,rep)=>
       mostrar(rep,req.params.id,req.body?.portada,req.body ?? {}));
+    app.post<{Params:{id:string};Body:Record<string,string>}>('/panel/portadas/:id/vista',async(req,rep)=>{
+      const p = visibles().find(x=>x.id===req.params.id);
+      if (!p) return rep.code(404).send();
+      // Al seguir ajustando, el navegador cancela la muestra anterior: no se termina de dibujar.
+      const corte = new AbortController();
+      rep.raw.on('close',()=>{ if (!rep.raw.writableEnded) corte.abort(); });
+      const r = await muestraPortada(motor,p.id,perfiles.efectivo(p.id)!.efectivas.catalogos.filter(admitePortada),req.body ?? {},corte.signal);
+      rep.header('cache-control','no-store');
+      return 'motivo' in r ? rep.code(422).type('text/plain; charset=utf-8').send(r.motivo) : rep.type(r.tipo).send(r.datos);
+    });
   }
 
   const TIPOS_CAT = porIdioma((): [string, string][] => ([['movie', tr("Películas")], ['series', 'Series'], ['anime', 'Anime'], ['tv', 'TV'], ['all', tr("Todo")]]));

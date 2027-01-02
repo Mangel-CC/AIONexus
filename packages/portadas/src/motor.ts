@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { abrirBase } from '@aionexus/sqlite';
 import type { Cifrador } from '@aionexus/cifrado';
+import { descargarImagen } from '@aionexus/arte';
 import { dibujar, seleccion, type Origen } from './render.js';
 import type { Portada } from './opciones.js';
 
@@ -20,6 +21,8 @@ export interface Imagen { datos: Buffer; tipo: string; etag: string }
 export class Portadas {
   private db;
   private pendientes = new Map<string,Promise<Imagen | null>>();
+  private fotos = new Map<string,ReturnType<typeof descargarImagen>>();
+  private olvido?: NodeJS.Timeout;
   private ahora;
   private max;
   constructor(private o: Opciones) {
@@ -63,10 +66,25 @@ export class Portadas {
   depurar(existe: (id:string)=>boolean) {
     for (const f of this.db.prepare('SELECT DISTINCT perfil FROM portadas').all() as Fila[]) if (!existe(f.perfil)) this.borrarPerfil(f.perfil);
   }
-  async previa(perfil: string, p: Portada) {
+  /** Muestra sin guardar. Las fotos se recuerdan unos minutos: al ajustar se redibuja muchas veces con las mismas. */
+  async previa(perfil: string, p: Portada, corte?: AbortSignal) {
     const origen = this.o.origen(perfil);
     if (!origen) throw Error("Perfil desconocido");
-    return dibujar(p, await seleccion(p, origen), origen);
+    clearTimeout(this.olvido);
+    this.olvido = setTimeout(() => this.fotos.clear(), 5*60000).unref();
+    const pedir = origen.imagen ?? descargarImagen;
+    const imagen = (url: string) => {
+      let foto = this.fotos.get(url);
+      if (!foto) {
+        if (this.fotos.size >= 90) this.fotos.delete(this.fotos.keys().next().value!);
+        foto = pedir(url);
+        this.fotos.set(url,foto);
+        foto.catch(() => this.fotos.delete(url));
+      }
+      return foto;
+    };
+    const ancho = String(Math.min(960,Number(p.opciones.ow ?? 960)));
+    return dibujar({ ...p, opciones:{ ...p.opciones, ow:ancho, ofmt:'webp' } }, await seleccion(p,origen), { ...origen, imagen }, corte);
   }
   async imagen(id: string): Promise<Imagen | null> {
     const f = this.db.prepare('SELECT * FROM portadas WHERE id=?').get(id) as Fila | undefined;

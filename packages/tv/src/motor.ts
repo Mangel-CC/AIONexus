@@ -9,12 +9,12 @@ import { bajar } from './hls.js';
 import { limitada, ordenarFuentes, RESOLUTORES, resolutorDe, revisarFuente, sirve, type Salud } from './fuentes.js';
 import { Sesion } from './sesion.js';
 import { generoDe, GENEROS } from './generos.js';
-import { guardarLogo, PIEZAS, portadaDe, type Pieza } from './logos.js';
+import { guardarLogo, PIEZAS, portadaDe, type Pieza, type OtraSalida } from './logos.js';
 import { armarGuia, type Guia } from './guia.js';
 import { idiomaCorto } from './video.js';
 import { AddonsTv, catalogosAutomaticos, entradasDeAddon, leerRef, porPais, marcaDe, type AddonDetectado, type AddonTv, type AjusteAddon } from './addons.js';
 
-export interface ConfigTv { paises: string[]; ocultarLocales: boolean; listas: ListaTv[]; fuentes?: Record<string, string[]>; ultimas?: Record<string, string[]>; /** Por id de addon; sin ajuste, automático. */ addons?: Record<string, AjusteAddon>; /** Inicio de los identificadores («tv:»); otro valor conserva los canales guardados con un addon anterior. */ prefijo?: string }
+export interface ConfigTv { paises: string[]; ocultarLocales: boolean; listas: ListaTv[]; fuentes?: Record<string, string[]>; ultimas?: Record<string, string[]>; /** Por id de addon; sin ajuste, automático. */ addons?: Record<string, AjusteAddon>; /** Inicio de los identificadores («tv:»); otro valor conserva los canales guardados con un addon anterior. */ prefijo?: string; /** Categorías que se muestran dentro de otra. */ juntar?: Record<string, string>; /** Categorías propias: nombre → inicio del nombre de sus canales. */ grupos?: Record<string, string> }
 export interface EstadoLista { entradas?: number; error?: string }
 interface Org extends DatosOrg { t: number; logos: Record<string, string[]>; idiomas: Record<string, string[]> }
 /** Lo único de iptv-org que queda en memoria; el resto (32 mil canales) se lee del disco al armar el catálogo. */
@@ -44,7 +44,7 @@ export class MotorTv {
   config: ConfigTv = VACIA; canales = new Map<string, Canal>(); salud = new Map<string, Salud>(); listas: Record<string, EstadoLista> = {}; guia: Guia = {}; cargando = false; actualizado = 0;
   private resto: Resto = { t: 0, logos: {}, idiomas: [] }; private logos = new Set<string>(); private sinLogo = new Map<string, number>(); private sesiones = new Map<string, Sesion>(); private nom = new Nombres([]); private uso = 0; private vivo = false; private pendiente = false;
   /** Addons que ofrecen canales (se refresca al recargar). */ detectados: AddonDetectado[] = []; estadoAddons: Record<string, EstadoLista> = {}; readonly addons: AddonsTv;
-  constructor(readonly dir: string, private log: (m: string) => void = () => {}, instalados: () => AddonTv[] = () => [], pedir?: typeof fetch) {
+  constructor(readonly dir: string, private log: (m: string) => void = () => {}, instalados: () => AddonTv[] = () => [], pedir?: typeof fetch, private otraSalida?: OtraSalida) {
     this.addons = new AddonsTv(instalados, undefined, pedir);
     RESOLUTORES.addon = { abrir: (r) => this.addons.abrir(r), disponible: (r) => this.addons.disponible(leerRef(r).a), sinRevisar: true };
   }
@@ -157,8 +157,8 @@ export class MotorTv {
   async portada(genero: string): Promise<Buffer | null> {
     const g = this.portadas.get(genero);
     if (g && Date.now() - g.t < 24 * H) return g.v;
-    if (genero !== 'Todos' && !GENEROS.includes(genero)) return null;
-    const conLogo = (l: Iterable<Canal>) => [...l].filter((c) => (genero === 'Todos' || this.genero(c) === genero) && this.logos.has(idUrl(c.id))).slice(0, 6);
+    if (genero !== 'Todos' && !GENEROS.includes(genero) && !this.grupo(genero)) return null;
+    const conLogo = (l: Iterable<Canal>) => [...l].filter((c) => (genero === 'Todos' || this.enGenero(c, genero)) && this.logos.has(idUrl(c.id))).slice(0, 6);
     const vivos = conLogo(this.visibles()), cs = vivos.length ? vivos : conLogo(this.canales.values());
     const ls = (await Promise.all(cs.map((c) => this.logo(c.id, 't')))).filter((x) => !!x);
     if (!ls.length) return null;
@@ -195,11 +195,16 @@ export class MotorTv {
     if (this.pintando) return;
     this.pintando = true;
     const cs = [...this.canales.values()].filter((c) => !this.logos.has(idUrl(c.id)) && Date.now() - (this.sinLogo.get(c.id) ?? 0) > 24 * H);
-    await enParalelo(cs, 2, async (c) => { if (await guardarLogo(join(this.dir, 'logos'), idUrl(c.id), this.urlsLogo(c))) this.logos.add(idUrl(c.id)); else this.sinLogo.set(c.id, Date.now()); }).finally(() => { this.pintando = false; });
+    await enParalelo(cs, 2, async (c) => { if (await guardarLogo(join(this.dir, 'logos'), idUrl(c.id), this.urlsLogo(c), this.otraSalida)) { this.logos.add(idUrl(c.id)); this.portadas.clear(); } else this.sinLogo.set(c.id, Date.now()); }).finally(() => { this.pintando = false; });
   }
   logo(id: string, p: Pieza): Promise<Buffer | null> { return readFile(join(this.dir, 'logos', `${idUrl(id).replace(/\//g, '')}-${p}.${PIEZAS[p]}`)).catch(() => null); }
 
-  genero(c: Canal) { return this.nom.generos[this.nom.canon(c.nombre)] ?? generoDe(c, this.nom.abiertos.has(this.nom.canon(c.nombre))); }
+  genero(c: Canal) { const g = this.nom.generos[this.nom.canon(c.nombre)] ?? generoDe(c, this.nom.abiertos.has(this.nom.canon(c.nombre))); return this.config.juntar?.[g] ?? g; }
+  private grupo(g: string) { const x = this.config.grupos; return x && Object.hasOwn(x, g) ? this.nom.norm(x[g]) : ''; }
+  /** Un canal de un grupo sigue también en su género. */
+  enGenero(c: Canal, g: string) { const t = this.grupo(g); return t ? this.nom.norm(c.nombre).startsWith(t) : this.genero(c) === g; }
+  /** Géneros con canales y, al final, los grupos propios. */
+  categorias(): string[] { const v = this.visibles(), u = new Set(v.map((c) => this.genero(c))); return [...GENEROS.filter((g) => u.has(g)), ...Object.keys(this.config.grupos ?? {}).filter((g) => !u.has(g) && v.some((c) => this.enGenero(c, g)))]; }
   /** Canales con alguna fuente que pueda servir, los más conocidos primero. */
   visibles(): Canal[] {
     const orden = (c: Canal) => { const i = this.nom.prioridad.indexOf(this.nom.canon(c.nombre)), g = GENEROS.indexOf(this.genero(c)); return [g < 4 ? g : 4, i < 0 ? 999 : i, this.logos.has(idUrl(c.id)) ? 0 : 1, -Math.min(3, this.sanas(c))]; };

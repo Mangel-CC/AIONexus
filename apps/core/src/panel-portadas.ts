@@ -44,7 +44,7 @@ const nombres = porIdioma((): Record<string,string> => ({
   plateblur:tr("Desenfoque"),logoscale:tr("Tamaño del logo"),logox:tr("Logo horizontal"),logoy:tr("Logo vertical"),logoangle:tr("Giro del logo"),
 }));
 
-function editor(perfil:string, opciones:Opcion[], p:Portada, id:string, previa?:string) {
+function editor(perfil:string, opciones:Opcion[], p:Portada, id:string, foto:string, pedir:boolean) {
   const o = p.opciones;
   const numero = (k:string, inicial = '') => {
     const [min,max] = limites[k];
@@ -58,9 +58,10 @@ function editor(perfil:string, opciones:Opcion[], p:Portada, id:string, previa?:
     ${selector({nombre:'catalogo'+i,etiqueta:i?tr("Otro catálogo"):tr("Catálogo"),items:[['',i?tr("Ninguno"):tr("Elegir…")],...opcionesCat],valor:c ? clave(c):''})}
     ${campoTexto({nombre:'genero'+i,etiqueta:tr("Género opcional"),valor:c?.genre})}</div>`;
   const detalle = (titulo:string,contenido:ReturnType<typeof html>) => html`<details><summary style="cursor:pointer;font-weight:500;padding:10px 0">${titulo}</summary><div style="${campos};margin:8px 0">${contenido}</div></details>`;
-  return html`<form action="${ruta}/${encodeURIComponent(perfil)}" method="post" style="display:grid;gap:16px;min-width:0">
+  return html`<div class="ax-muestras" id="muestra-portada" style="margin-bottom:16px"><img class="ax-muestra-ancha"${foto ? html` src="${foto}"` : ''} data-muestra="${ruta}/${encodeURIComponent(perfil)}/vista" alt="">
+    <p class="ax-ayuda" role="status" data-estado>${p.catalogos.length || o.imgs ? tr("Vista previa. Los cambios se aplican al guardar.") : tr("Elige un catálogo para ver la portada.")}</p></div>
+  <form action="${ruta}/${encodeURIComponent(perfil)}" method="post" data-muestras="muestra-portada"${pedir ? html` data-pedir` : ''} style="display:grid;gap:16px;min-width:0">
     <input type="hidden" name="portada" value="${id}">
-    ${previa ? html`<img src="${previa}" alt="Vista previa" style="width:100%;max-height:350px;object-fit:contain;border-radius:12px">` : ''}
     ${lista(0,p.catalogos[0])}
     ${p.catalogos.slice(1).map((c,i)=>lista(i+1,c))}
     ${p.catalogos.length < 12 ? html`<details><summary style="cursor:pointer">${tr("Combinar catálogos")}</summary>${lista(Math.max(1,p.catalogos.length))}</details>` : ''}
@@ -79,8 +80,17 @@ function editor(perfil:string, opciones:Opcion[], p:Portada, id:string, previa?:
       ${texto('logo',tr("Logo (ruta de TMDB o enlace de ImageKit)"))}${varios('logoscale logox logoy logoangle')}`)}
     ${detalle(tr("Tipografía"),html`${elegir('font',tr("Fuente"),fuentes.map(f=>[f,f]))}${elegir('textbold',tr("Peso"),[['1',tr("Negrita")],['0','Normal']])}
       ${texto('textcolor',tr("Color del título (hex)"))}${varios('textsize textx texty textangle textshadow')}`)}
-    <div style="${fila}">${acciones(tr("Vista previa"),'previa')}${acciones(id?tr("Guardar cambios"):tr("Crear portada"),'guardar',true)}</div>
+    <div style="${fila}">${acciones(id?tr("Guardar cambios"):tr("Crear portada"),'guardar',true)}</div>
   </form>`;
+}
+
+/** Muestra de la portada con lo que hay en el formulario, sin guardar. */
+export async function muestraPortada(motor:Portadas, perfil:string, disponibles:Opcion[], b:Datos, corte:AbortSignal) {
+  if (!b.op_imgs?.trim() && !Object.keys(b).some(k=>/^catalogo\d+$/.test(k) && b[k])) return { motivo:tr("Elige un catálogo para ver la portada.") };
+  let p: Portada;
+  try { p = formularioPortada({ ...b, accion:'previa' },disponibles).portada; }
+  catch (e) { return { motivo:e instanceof Error && e.name === 'Error' && !('code' in e) ? tr(e.message).replace(/\((\w+)\)/,(t,k)=>nombres()[k] ? '('+nombres()[k]+')' : t) : tr("Revisa el enlace y los campos.") }; }
+  return await motor.previa(perfil,p,corte).catch(()=>null) ?? { motivo:tr("No se pudo generar la vista previa. Revisa el catálogo.") };
 }
 
 export async function vistaPortadas(motor:Portadas, base:string, perfil:string, disponibles:Opcion[], id:string, b?:Datos) {
@@ -94,7 +104,7 @@ export async function vistaPortadas(motor:Portadas, base:string, perfil:string, 
     return { volver, cambio:tr("Eliminó una portada") };
   }
   let p: Portada = actual?.portada ?? {modo:'render',catalogos:[],opciones:{}};
-  let mensaje = '', previa = '', error = false;
+  let mensaje = '', error = false;
   if (b) {
     try {
       const r = formularioPortada(b,disponibles);
@@ -105,11 +115,6 @@ export async function vistaPortadas(motor:Portadas, base:string, perfil:string, 
         return { volver, cambio:id?tr("Editó una portada"):tr("Creó una portada") };
       }
       if (b.accion === 'importar' && !mensaje) mensaje = tr("Opciones importadas. Revisa y guarda la portada.");
-      if (b.accion === 'previa') {
-        const foto = await motor.previa(perfil,p).catch(()=>null);
-        if (foto) previa = 'data:'+foto.tipo+';base64,'+foto.datos.toString('base64');
-        else { mensaje = tr("No se pudo generar la vista previa. Revisa el catálogo."); error = true; }
-      }
     } catch (e) {
       mensaje = e instanceof Error && e.name === 'Error' && !('code' in e) ? e.message : tr("Revisa el enlace y los campos.");
       error = true;
@@ -138,7 +143,7 @@ export async function vistaPortadas(motor:Portadas, base:string, perfil:string, 
       <form action="${accion}" method="post" style="display:grid;gap:12px">
       <input type="hidden" name="portada" value="${id}">${campoTexto({nombre:'enlace',etiqueta:tr("Enlace completo de Mosaiq"),tipo:'url',auto:'off',requerido:true,ayuda:tr("Solo se leen las opciones del enlace.")})}
       <div>${acciones(tr("Importar"),'importar')}</div></form></details>
-      ${editor(perfil,disponibles,p,id,previa)}` : aviso(tr("Activa un catálogo de películas o series para empezar."))}
+      ${editor(perfil,disponibles,p,id,actual ? '/portadas/'+id+'?v='+actual.revision : '',!!b && !!(p.catalogos.length || p.opciones.imgs))}` : aviso(tr("Activa un catálogo de películas o series para empezar."))}
     </div></div>`;
   return { contenido };
 }

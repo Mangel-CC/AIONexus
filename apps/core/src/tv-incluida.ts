@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { leerGenerales } from '@aionexus/streams';
 import type { Perfiles } from '@aionexus/perfiles';
-import { escribirXmltv, GENEROS, idUrl, PIEZAS, type Canal, type MotorTv, type Pieza } from '@aionexus/tv';
+import { escribirXmltv, idUrl, PIEZAS, type Canal, type MotorTv, type Pieza } from '@aionexus/tv';
 
 const PAGINA = 100;
 const enlaceDe = (perfiles: Perfiles, id: string) => { try { return String(JSON.parse(perfiles.credencialDe(`addon:${id.slice(7)}`, '') ?? '{}').url ?? ''); } catch { return ''; } };
@@ -32,9 +32,8 @@ export function registrarTv(app: FastifyInstance, tv: MotorTv, o: { clave: strin
     return { id: `${tv.prefijo}${c.id}`, type: 'tv', name: c.nombre, poster: tv.imagen(c, 'p', base), posterShape: 'poster', logo: tv.imagen(c, 't', base), background: tv.imagen(c, 'f', base), genres: [g], description: a ? `Ahora: ${a.t}${a.d ? `\n${a.d}` : ''}` : g };
   };
   const manifest = () => {
-    const usados = new Set(tv.visibles().map((c) => tv.genero(c)));
     return { id: 'dev.aionexus.tv', version: '1.0.0', name: tv.nombre, description: 'Canales de TV en vivo con cambio automático de fuente.', resources: ['catalog', 'meta', 'stream'], types: ['tv'], idPrefixes: [tv.prefijo],
-      catalogs: tv.activa ? [{ type: 'tv', id: 'tv.canales', name: tv.nombre, extra: [{ name: 'genre', options: GENEROS.filter((g) => usados.has(g)) }, { name: 'search' }, { name: 'skip' }] }] : [], behaviorHints: { configurable: false } };
+      catalogs: tv.activa ? [{ type: 'tv', id: 'tv.canales', name: tv.nombre, extra: [{ name: 'genre', options: tv.categorias() }, { name: 'search' }, { name: 'skip' }] }] : [], behaviorHints: { configurable: false } };
   };
   type P = { Params: { clave: string; '*': string } };
   app.get<P>('/tv/:clave/*', async (req, rep) => {
@@ -44,7 +43,7 @@ export function registrarTv(app: FastifyInstance, tv: MotorTv, o: { clave: strin
     if (r === 'manifest.json') return manifest();
     if (r === 'catalog' && x === 'tv') {
       const q = new URLSearchParams(sin(req.raw.url!.split('?')[0].split('/')[6])), salto = Math.max(0, Number(q.get('skip')) || 0);
-      const cs = (q.get('search') ? tv.buscar(q.get('search')!) : tv.visibles()).filter((c) => !q.get('genre') || tv.genero(c) === q.get('genre'));
+      const cs = (q.get('search') ? tv.buscar(q.get('search')!) : tv.visibles()).filter((c) => !q.get('genre') || tv.enGenero(c, q.get('genre')!));
       return rep.header('cache-control', 'max-age=300').send({ metas: cs.slice(salto, salto + PAGINA).map(meta) });
     }
     if (r === 'meta') { const c = canal(id(y)); return { meta: c ? meta(c) : null }; }
