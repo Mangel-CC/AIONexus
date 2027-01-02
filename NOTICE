@@ -45,7 +45,7 @@ en packages/arte/fonts/LICENSES/arimo.txt e inter.txt, respectivamente.
 
 Portadas de colecciones
 -----------------------
-Mosaiq, https://github.com/Mangel-CC/mosaiq, revisión 53668dc.
+Mosaiq, revisión 53668dc.
 Se reutilizan mosaic.ts, cover.ts y serverFonts.ts en packages/portadas/origen.
 Se ajustaron la resolución de módulos y la ubicación de las tipografías.
 Los avisos de las fuentes se incluyen en origen/fonts/OFL.txt y Roboto.txt.
